@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+
+# Generated files
+CHANGELOG.md
+comixed-plugin-language-python-*.zip
+
+# Coverage
+coverage/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# macOS
+.DS_Store
+.fseventsd
+
+# Other
+yarn-error.log
