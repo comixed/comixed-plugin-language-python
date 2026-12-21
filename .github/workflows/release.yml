@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - 'release/**'
+
+  schedule:
+    - cron: '45 6 * * *'
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch semantic-release notes
+        run: |
+          git fetch origin \
+            +refs/notes/semantic-release:refs/notes/semantic-release \
+            || true
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.15.0'
+
+      - name: Install semantic-release
+        run: |
+          npm install --no-save \
+            semantic-release@25.0.9 \
+            @semantic-release/commit-analyzer \
+            @semantic-release/release-notes-generator \
+            @semantic-release/github
+
+      - name: Record existing tags
+        run: git tag --list | sort > /tmp/tags-before.txt
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+
+      - name: Push semantic-release notes
+        run: git push origin refs/notes/semantic-release
+
+      - name: Identify new release
+        id: release
+        shell: bash
+        run: |
+          git tag --list | sort > /tmp/tags-after.txt
+
+          new_tag="$(comm -13 /tmp/tags-before.txt /tmp/tags-after.txt | tail -n 1)"
+
+          if [ -n "$new_tag" ]; then
+            echo "tag=$new_tag" >> "$GITHUB_OUTPUT"
+            echo "version=${new_tag#v}" >> "$GITHUB_OUTPUT"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build distribution
+        if: steps.release.outputs.released == 'true'
+        run: |
+          ./gradlew --no-daemon assembleDistribution \
+            -Pversion="${{ steps.release.outputs.version }}" \
+            -PassemblyName=release
+
+      - name: Upload distribution to GitHub release
+        if: steps.release.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload \
+            "${{ steps.release.outputs.tag }}" \
+            "comixed-plugin-language-python-${{ steps.release.outputs.version }}-release.zip" \
+            --clobber
+
+      - name: Upload distribution artifact
+        if: steps.release.outputs.released == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: comixed-plugin-language-python-${{ steps.release.outputs.version }}
+          path: comixed-plugin-language-python-${{ steps.release.outputs.version }}-release.zip
+          if-no-files-found: error
+          retention-days: 30

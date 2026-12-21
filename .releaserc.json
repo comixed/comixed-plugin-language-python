@@ -1,0 +1,21 @@
+{
+  "repositoryUrl": "https://github.com/comixed/comixed-plugin-language-python.git",
+  "branches": [
+    {
+      "name": "main",
+      "channel": "nightly",
+      "prerelease": "nightly"
+    },
+    "release/**"
+  ],
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    [
+      "@semantic-release/github",
+      {
+        "releasedLabels": false
+      }
+    ]
+  ]
+}

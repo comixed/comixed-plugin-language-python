@@ -72,8 +72,8 @@ dependencies {
     add("provided", "org.comixedproject:comixed-plugins:5.0-SNAPSHOT")
 
     // Python runtime.
-    implementation("org.python:jython:${property("jythonVersion")}")
-    add("distributionRuntime", "org.python:jython:${property("jythonVersion")}")
+    implementation("org.python:jython-standalone:${property("jythonVersion")}")
+    add("distributionRuntime", "org.python:jython-standalone:${property("jythonVersion")}")
 
     // Lombok.
     compileOnly("org.projectlombok:lombok:${property("lombokVersion")}")
@@ -146,6 +146,45 @@ val gitLogOutput = providers.exec {
     )
     isIgnoreExitValue = true
 }.standardOutput.asText
+
+val generatePluginVersion = tasks.register("generatePluginVersion") {
+    val outputDirectory = layout.buildDirectory.dir("generated/sources/pluginVersion/java")
+    val pluginVersion = project.version.toString()
+
+    inputs.property("pluginVersion", pluginVersion)
+    outputs.dir(outputDirectory)
+
+    doLast {
+        val packageDirectory = outputDirectory.get()
+            .dir("org/comixedproject/plugins/python")
+            .asFile
+
+        packageDirectory.mkdirs()
+
+        packageDirectory.resolve("PluginVersion.java").writeText(
+            """
+            package org.comixedproject.plugins.python;
+
+            /**
+             * Provides the version of the Python language plugin.
+             *
+             * @author Darryl L. Pierce
+             */
+            public final class PluginVersion {
+              public static final String VERSION = "$pluginVersion";
+
+              private PluginVersion() {}
+            }
+            """.trimIndent() + "\n"
+        )
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir(generatePluginVersion)
+    }
+}
 
 val generateChangelog = tasks.register("generateChangelog") {
     group = "build"

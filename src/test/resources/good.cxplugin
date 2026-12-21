@@ -1,0 +1,37 @@
+from org.comixedproject.model.plugin import LibraryPluginProperty, PluginType
+from java.lang import System
+
+
+def plugin_name():
+    return "Good Plugin"
+
+
+def plugin_version():
+    return "1.2.3.4"
+
+
+def plugin_type():
+    return PluginType.Single
+
+
+def plugin_properties():
+    property1 = LibraryPluginProperty.createProperty("test_property_1", 32, "")
+    property2 = LibraryPluginProperty.createRequiredProperty(
+        "test_property_2", 64, "default value"
+    )
+
+    return [property1, property2]
+
+
+# This is evaluated while the script is loaded. It verifies that Java-configured
+# properties are available before the script executes.
+configured_at_load = globals().get("configured_value", "not configured")
+System.setProperty("comixed.python.configured", configured_at_load)
+
+
+def execute(comic_book_ids):
+    if isinstance(comic_book_ids, (int, long)):
+        System.setProperty("comixed.python.single", str(comic_book_ids))
+    else:
+        values = sorted([str(comic_book_id) for comic_book_id in comic_book_ids])
+        System.setProperty("comixed.python.list", ",".join(values))
