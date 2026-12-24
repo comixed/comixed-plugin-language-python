@@ -2,11 +2,9 @@ name: Release
 
 on:
   workflow_dispatch:
-
   push:
     branches:
-      - 'release/**'
-
+      - 'release/v[0-9]*'
   schedule:
     - cron: '45 6 * * *'
 
@@ -57,7 +55,18 @@ jobs:
             semantic-release@25.0.9 \
             @semantic-release/commit-analyzer \
             @semantic-release/release-notes-generator \
+            @semantic-release/exec \
             @semantic-release/github
+
+      - name: Validate release branch name
+        if: startsWith(github.ref_name, 'release/')
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^release/v[0-9]+$ ]]; then
+            echo "::error::Invalid release branch: $GITHUB_REF_NAME"
+            echo "Stable release branches must use release/vMAJOR."
+            exit 1
+          fi
 
       - name: Record existing tags
         run: git tag --list | sort > /tmp/tags-before.txt
